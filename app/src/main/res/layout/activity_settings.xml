@@ -33,17 +33,26 @@
             app:layout_constraintTop_toBottomOf="@+id/tvSettingsTitle"
             app:layout_constraintStart_toStartOf="parent" />
 
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/switchBackgroundListening"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Background Listening"
+            android:textColor="#FFFFFF"
+            app:layout_constraintTop_toBottomOf="@+id/tvGeneralSection" />
+
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/tilAssistantName"
             style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="16dp"
             android:hint="Assistant Name"
             android:textColorHint="#BDBDBD"
             app:boxStrokeColor="#FFFFFF"
             app:hintTextColor="#FFFFFF"
-            app:layout_constraintTop_toBottomOf="@+id/tvGeneralSection"
+            app:layout_constraintTop_toBottomOf="@+id/switchBackgroundListening"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent">
 

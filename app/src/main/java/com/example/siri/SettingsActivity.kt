@@ -38,6 +38,7 @@ class SettingsActivity : AppCompatActivity() {
         binding.etWakeWord.setText(prefs.getString("wake_word", "Hey Nova"))
         binding.etApiKey.setText(prefs.getString("gemini_api_key", ""))
         binding.sliderSpeechRate.value = prefs.getFloat("speech_rate", 0.9f)
+        binding.switchBackgroundListening.isChecked = prefs.getBoolean("background_listening", true)
     }
 
     private fun saveSettings() {
@@ -45,6 +46,7 @@ class SettingsActivity : AppCompatActivity() {
         val wakeWord = binding.etWakeWord.text.toString().trim()
         val apiKey = binding.etApiKey.text.toString().trim()
         val speechRate = binding.sliderSpeechRate.value
+        val backgroundListening = binding.switchBackgroundListening.isChecked
 
         if (name.isEmpty() || wakeWord.isEmpty()) {
             Toast.makeText(this, "Name and Wake Word cannot be empty", Toast.LENGTH_SHORT).show()
@@ -56,14 +58,19 @@ class SettingsActivity : AppCompatActivity() {
         prefs.putString("wake_word", wakeWord)
         prefs.putString("gemini_api_key", apiKey)
         prefs.putFloat("speech_rate", speechRate)
+        prefs.putBoolean("background_listening", backgroundListening)
         prefs.apply()
 
-        Toast.makeText(this, "Settings Saved! Restarting service...", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Settings Saved!", Toast.LENGTH_SHORT).show()
         
-        // Restart background service to apply new wake word
+        // Restart or stop background service based on setting
         val serviceIntent = Intent(this, WakeWordService::class.java)
-        stopService(serviceIntent)
-        startService(serviceIntent)
+        if (backgroundListening) {
+            stopService(serviceIntent)
+            startService(serviceIntent)
+        } else {
+            stopService(serviceIntent)
+        }
         
         finish()
     }

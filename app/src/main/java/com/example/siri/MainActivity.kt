@@ -57,7 +57,7 @@ class MainActivity : AppCompatActivity() {
         if (!checkPermissions()) {
             requestPermissions()
         } else {
-            startWakeWordService()
+            maybeStartWakeWordService()
             checkDeviceAdmin()
         }
 
@@ -102,6 +102,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         loadSettings()
         initializeManagers()
+        maybeStartWakeWordService()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -347,12 +348,19 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun startWakeWordService() {
+    private fun maybeStartWakeWordService() {
+        val prefs = getSharedPreferences("SagiPrefs", Context.MODE_PRIVATE)
+        val backgroundListening = prefs.getBoolean("background_listening", true)
         val serviceIntent = Intent(this, WakeWordService::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(serviceIntent)
+        
+        if (backgroundListening) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(serviceIntent)
+            } else {
+                startService(serviceIntent)
+            }
         } else {
-            startService(serviceIntent)
+            stopService(serviceIntent)
         }
     }
 
@@ -374,7 +382,7 @@ class MainActivity : AppCompatActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
-            startWakeWordService()
+            maybeStartWakeWordService()
             checkDeviceAdmin()
         }
     }
