@@ -25,6 +25,19 @@ class CommandProcessor(private val context: Context) {
                 val lastSms = messageManager.readLastSms()
                 onResponseText?.invoke(lastSms)
             }
+            "make_call" -> {
+                val number = response.parameters["number"] ?: ""
+                if (number.isNotEmpty()) {
+                    messageManager.makeCall(number)
+                }
+            }
+            "whatsapp_message" -> {
+                val number = response.parameters["number"] ?: ""
+                val message = response.parameters["message"] ?: ""
+                if (number.isNotEmpty()) {
+                    messageManager.sendWhatsApp(number, message)
+                }
+            }
             "open_app" -> {
                 val appName = response.parameters["app"] ?: ""
                 if (appName.isNotEmpty()) {
@@ -73,6 +86,17 @@ class CommandProcessor(private val context: Context) {
                 if (target.isNotEmpty() && value.isNotEmpty()) {
                     systemManager.controlDevice(target, value)
                 }
+            }
+            "navigation" -> {
+                val location = response.parameters["location"] ?: ""
+                if (location.isNotEmpty()) {
+                    systemManager.openMap(location)
+                }
+            }
+            "calendar" -> {
+                val title = response.parameters["title"] ?: "New Event"
+                // Simplified calendar event logic
+                systemManager.addCalendarEvent(title, System.currentTimeMillis())
             }
             "chat" -> {
                 // No specific action, just conversation

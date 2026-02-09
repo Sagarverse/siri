@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_main_blobs"
+    tools:context=".InstructionsActivity">
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:paddingBottom="24dp">
+
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="24dp">
+
+            <ImageButton
+                android:id="@+id/btnBack"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@android:drawable/ic_menu_revert"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+                app:tint="@color/text_primary"
+                android:contentDescription="Back" />
+
+            <TextView
+                android:id="@+id/tvTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="Commands"
+                android:textColor="@color/text_primary"
+                android:textSize="32sp"
+                android:textStyle="bold"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@+id/btnBack" />
+
+            <TextView
+                android:id="@+id/tvSubtitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="What Nova can do for you"
+                android:textColor="@color/text_secondary"
+                android:textSize="16sp"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@+id/tvTitle" />
+
+            <LinearLayout
+                android:id="@+id/commandsList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="32dp"
+                android:orientation="vertical"
+                app:layout_constraintTop_toBottomOf="@+id/tvSubtitle">
+
+                <!-- System Controls -->
+                <TextView
+                    style="@style/CommandCategoryHeader"
+                    android:text="System Controls" />
+
+                <androidx.cardview.widget.CardView style="@style/CommandCard">
+                    <TextView style="@style/CommandText" android:text="&quot;Turn on/off Wi-Fi&quot;" />
+                </androidx.cardview.widget.CardView>
+
+                <androidx.cardview.widget.CardView style="@style/CommandCard">
+                    <TextView style="@style/CommandText" android:text="&quot;Enable/Disable Bluetooth&quot;" />
+                </androidx.cardview.widget.CardView>
+
+                <androidx.cardview.widget.CardView style="@style/CommandCard">
+                    <TextView style="@style/CommandText" android:text="&quot;Turn on/off Flashlight&quot;" />
+                </androidx.cardview.widget.CardView>
+
+                <androidx.cardview.widget.CardView style="@style/CommandCard">
+                    <TextView style="@style/CommandText" android:text="&quot;Lock the screen&quot;" />
+                </androidx.cardview.widget.CardView>
+
+                <!-- Apps & Search -->
+                <TextView
+                    style="@style/CommandCategoryHeader"
+                    android:text="Apps &amp; Search" />
+
+                <androidx.cardview.widget.CardView style="@style/CommandCard">
+                    <TextView style="@style/CommandText" android:text="&quot;Open [App Name]&quot; (e.g. Open YouTube)" />
+                </androidx.cardview.widget.CardView>
+
+                <androidx.cardview.widget.CardView style="@style/CommandCard">
+                    <TextView style="@style/CommandText" android:text="&quot;Play [Song] on YouTube&quot;" />
+                </androidx.cardview.widget.CardView>
+
+                <androidx.cardview.widget.CardView style="@style/CommandCard">
+                    <TextView style="@style/CommandText" android:text="&quot;Search Google for [Topic]&quot;" />
+                </androidx.cardview.widget.CardView>
+
+                <!-- Communication -->
+                <TextView
+                    style="@style/CommandCategoryHeader"
+                    android:text="Communication" />
+
+                <androidx.cardview.widget.CardView style="@style/CommandCard">
+                    <TextView style="@style/CommandText" android:text="&quot;Call [Contact Name]&quot;" />
+                </androidx.cardview.widget.CardView>
+
+                <androidx.cardview.widget.CardView style="@style/CommandCard">
+                    <TextView style="@style/CommandText" android:text="&quot;Read my messages&quot;" />
+                </androidx.cardview.widget.CardView>
+
+                <androidx.cardview.widget.CardView style="@style/CommandCard">
+                    <TextView style="@style/CommandText" android:text="&quot;WhatsApp [Contact Name]&quot;" />
+                </androidx.cardview.widget.CardView>
+
+                <!-- Productivity -->
+                <TextView
+                    style="@style/CommandCategoryHeader"
+                    android:text="Productivity" />
+
+                <androidx.cardview.widget.CardView style="@style/CommandCard">
+                    <TextView style="@style/CommandText" android:text="&quot;Start a [X] min timer&quot;" />
+                </androidx.cardview.widget.CardView>
+
+                <androidx.cardview.widget.CardView style="@style/CommandCard">
+                    <TextView style="@style/CommandText" android:text="&quot;Add a note [Content]&quot;" />
+                </androidx.cardview.widget.CardView>
+
+                <androidx.cardview.widget.CardView style="@style/CommandCard">
+                    <TextView style="@style/CommandText" android:text="&quot;Show my notes&quot;" />
+                </androidx.cardview.widget.CardView>
+
+            </LinearLayout>
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
+    </androidx.core.widget.NestedScrollView>
+
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

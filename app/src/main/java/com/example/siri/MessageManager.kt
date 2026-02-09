@@ -3,6 +3,7 @@ package com.example.siri
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.ContactsContract
 import android.provider.Telephony
 import android.telephony.SmsManager
 import android.util.Log
@@ -29,6 +30,35 @@ class MessageManager(private val context: Context) {
         } catch (e: Exception) {
             Log.e("MessageManager", "WhatsApp not installed or error", e)
         }
+    }
+
+    fun makeCall(phoneNumber: String) {
+        try {
+            val intent = Intent(Intent.ACTION_CALL, Uri.parse("tel:$phoneNumber"))
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+        } catch (e: Exception) {
+            Log.e("MessageManager", "Error making call", e)
+        }
+    }
+
+    fun getContactNumber(name: String): String? {
+        val selection = "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?"
+        val selectionArgs = arrayOf("%$name%")
+        val cursor = context.contentResolver.query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
+            selection,
+            selectionArgs,
+            null
+        )
+        
+        var number: String? = null
+        if (cursor != null && cursor.moveToFirst()) {
+            number = cursor.getString(0)
+            cursor.close()
+        }
+        return number
     }
 
     fun readLastSms(): String {

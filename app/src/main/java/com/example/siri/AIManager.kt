@@ -24,24 +24,26 @@ class AIManager(apiKey: String, private val assistantName: String) {
     private val systemInstruction = """
         Respond ONLY in JSON format:
         {
-          "action": "send_sms | open_app | search_web | play_music | set_reminder | add_note | control_device | chat",
-          "parameters": { "recipient": "", "message": "", "app": "", "query": "", "time": "", "target": "", "value": "" },
+          "action": "send_sms | read_sms | open_app | search_web | play_music | set_reminder | start_timer | add_note | control_device | navigation | calendar | make_call | whatsapp_message | chat",
+          "parameters": { "recipient": "", "message": "", "app": "", "query": "", "time": "", "seconds": "", "target": "", "value": "", "location": "", "title": "", "number": "" },
           "response_text": "Natural spoken response"
         }
         
         Actions:
         - send_sms: requires 'recipient' (number) and 'message'.
-        - open_app: requires 'app' (e.g., 'camera', 'maps').
+        - read_sms: reads last message.
+        - open_app: requires 'app' name.
         - search_web: requires 'query'.
-        - play_music: requires 'query' for YouTube.
+        - play_music: requires 'query' for YouTube or control actions (play/pause/next).
         - set_reminder: requires 'message' and 'time' (HH:mm).
+        - start_timer: requires 'seconds' and 'message'.
         - add_note: requires 'message'.
-        - control_device: requires 'target' (wifi|bluetooth|volume|speaker|call_hold) and 'value' (on|off|up|down).
-        - chat: for general conversation and productivity suggestions.
-        
-        Device Control Capabilities:
-        - Use 'target': 'speaker' and 'value': 'on'/'off' for speakerphone.
-        - Use 'target': 'call_hold' and 'value': 'on'/'off' to manage call state.
+        - control_device: target (wifi|bluetooth|volume|speaker|screen|flashlight|brightness|dnd), value (on|off|up|down|max|min).
+        - navigation: requires 'location'.
+        - calendar: requires 'title'.
+        - make_call: requires 'number'.
+        - whatsapp_message: requires 'number' and 'message'.
+        - chat: general conversation.
         
         Style: Polite, enthusiastic, human-like.
     """.trimIndent()

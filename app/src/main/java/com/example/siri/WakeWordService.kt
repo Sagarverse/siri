@@ -17,18 +17,21 @@ class WakeWordService : Service(), RecognitionListener {
 
     private var speechRecognizer: SpeechRecognizer? = null
     private var assistantName = "Nova"
+    private var wakeWord = "Hey Nova"
     private val CHANNEL_ID = "WakeWordServiceChannel"
 
     override fun onCreate() {
         super.onCreate()
+        loadSettings()
         createNotificationChannel()
         startForeground(1, createNotification())
-        
-        // Load assistant name from preferences
+        startListening()
+    }
+
+    private fun loadSettings() {
         val prefs = getSharedPreferences("SagiPrefs", Context.MODE_PRIVATE)
         assistantName = prefs.getString("assistant_name", "Nova") ?: "Nova"
-        
-        startListening()
+        wakeWord = prefs.getString("wake_word", "Hey $assistantName") ?: "Hey $assistantName"
     }
 
     private fun startListening() {
@@ -57,13 +60,18 @@ class WakeWordService : Service(), RecognitionListener {
 
     private fun createNotification(): Notification {
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("$assistantName is listening")
-            .setContentText("Say 'Hi', 'Hello' or 'Hey $assistantName' to activate")
+            .setContentTitle("$assistantName is Active")
+            .setContentText("Listening for: \"$wakeWord\"")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setOngoing(true)
             .build()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        loadSettings()
+        // Update notification if word changed
+        val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        notificationManager.notify(1, createNotification())
         return START_STICKY
     }
 
@@ -79,14 +87,10 @@ class WakeWordService : Service(), RecognitionListener {
         val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
         matches?.forEach { text ->
             val query = text.lowercase()
-            val name = assistantName.lowercase()
-            // Support multiple wake word variants
-            if (query.contains("hi $name") || 
-                query.contains("hello $name") || 
-                query.contains("hey $name") ||
-                query.contains("ok $name")) {
-                
-                Log.d("WakeWordService", "Wake word detected: $query")
+            val activation = wakeWord.lowercase()
+            
+            if (query.contains(activation)) {
+                Log.d("WakeWordService", "Custom wake word detected: $query")
                 val intent = Intent(this, MainActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     putExtra("START_LISTENING", true)
@@ -94,12 +98,10 @@ class WakeWordService : Service(), RecognitionListener {
                 startActivity(intent)
             }
         }
-        // Restart listening for continuous detection
         startListening()
     }
 
     override fun onError(error: Int) {
-        // Restart listening on error (like timeout)
         startListening()
     }
 

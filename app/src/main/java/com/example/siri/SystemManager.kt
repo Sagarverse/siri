@@ -3,6 +3,7 @@ package com.example.siri
 import android.app.NotificationManager
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.hardware.camera2.CameraManager
@@ -12,7 +13,9 @@ import android.net.wifi.WifiManager
 import android.bluetooth.BluetoothManager
 import android.media.AudioManager
 import android.os.PowerManager
+import android.provider.CalendarContract
 import android.provider.Settings
+import android.view.KeyEvent
 import android.util.Log
 
 class SystemManager(private val context: Context) {
@@ -89,7 +92,42 @@ class SystemManager(private val context: Context) {
             "dnd" -> {
                 setDoNotDisturb(value == "on")
             }
+            "media" -> {
+                controlMedia(value)
+            }
         }
+    }
+
+    private fun controlMedia(action: String) {
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val event = when (action.lowercase()) {
+            "play", "pause", "toggle" -> KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            "next", "skip" -> KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_NEXT)
+            "previous", "back" -> KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+            "stop" -> KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_STOP)
+            else -> null
+        }
+        event?.let {
+            audioManager.dispatchMediaKeyEvent(it)
+            audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, it.keyCode))
+        }
+    }
+
+    fun addCalendarEvent(title: String, startTime: Long) {
+        val intent = Intent(Intent.ACTION_INSERT)
+            .setData(CalendarContract.Events.CONTENT_URI)
+            .putExtra(CalendarContract.Events.TITLE, title)
+            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, startTime)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+    }
+
+    fun openMap(location: String) {
+        val gmmIntentUri = Uri.parse("google.navigation:q=$location")
+        val mapIntent = Intent(Intent.ACTION_VIEW, gmmIntentUri)
+        mapIntent.setPackage("com.google.android.apps.maps")
+        mapIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(mapIntent)
     }
 
     private fun toggleFlashlight(status: Boolean) {

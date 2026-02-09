@@ -28,6 +28,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var voiceManager: VoiceManager
     private var aiManager: AIManager? = null
     private lateinit var commandProcessor: CommandProcessor
+    private lateinit var messageManager: MessageManager
+    private lateinit var taskManager: TaskManager
     private var assistantName = "Nova"
 
     private val permissions = arrayOf(
@@ -38,7 +40,8 @@ class MainActivity : AppCompatActivity() {
         Manifest.permission.BLUETOOTH_ADMIN,
         Manifest.permission.ACCESS_WIFI_STATE, Manifest.permission.CHANGE_WIFI_STATE,
         Manifest.permission.POST_NOTIFICATIONS,
-        Manifest.permission.CAMERA
+        Manifest.permission.CAMERA,
+        Manifest.permission.CALL_PHONE
     )
 
     private val PERMISSION_REQUEST_CODE = 101
@@ -58,9 +61,17 @@ class MainActivity : AppCompatActivity() {
             checkDeviceAdmin()
         }
 
-        binding.btnSpeak.setOnClickListener {
+        binding.btnVoiceCard.setOnClickListener {
             voiceManager.stopSpeaking()
             startListening()
+        }
+
+        binding.btnMessagesCard.setOnClickListener {
+            handleUserCommand("read my messages")
+        }
+
+        binding.btnNotesCard.setOnClickListener {
+            handleUserCommand("show my notes")
         }
 
         binding.btnSend.setOnClickListener {
@@ -72,8 +83,16 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        binding.btnSettings.setOnClickListener {
+        binding.navSettings.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
+        }
+
+        binding.navAnalytics.setOnClickListener {
+            startActivity(Intent(this, InstructionsActivity::class.java))
+        }
+
+        binding.navNotes.setOnClickListener {
+            handleUserCommand("show my notes")
         }
 
         handleIntent(intent)
@@ -113,11 +132,13 @@ class MainActivity : AppCompatActivity() {
         if (::voiceManager.isInitialized) {
             voiceManager.startListening()
             binding.tvStatus.text = "Listening..."
+            binding.statusProgress.visibility = View.VISIBLE
         }
     }
 
     private fun handleUserCommand(input: String) {
         binding.tvTranscription.text = input
+        binding.statusProgress.visibility = View.INVISIBLE
         
         val offlineResponse = processOffline(input)
         if (offlineResponse != null) {
@@ -145,7 +166,6 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 showGlowAnimation(false)
                 commandProcessor.processCommand(response) { dynamicText ->
-                    // Handle dynamic updates from CommandProcessor (like reading SMS)
                     runOnUiThread {
                         binding.tvStatus.text = dynamicText
                         voiceManager.speak(dynamicText)
@@ -162,12 +182,15 @@ class MainActivity : AppCompatActivity() {
 
         aiManager = if (apiKey.isNotBlank()) AIManager(apiKey, assistantName) else null
         commandProcessor = CommandProcessor(this)
+        messageManager = MessageManager(this)
+        taskManager = TaskManager(this)
         
         voiceManager = VoiceManager(
             context = this,
             onResults = { result -> handleUserCommand(result) },
             onError = { error ->
                 showGlowAnimation(false)
+                binding.statusProgress.visibility = View.INVISIBLE
                 binding.tvStatus.text = "$assistantName is Ready"
             }
         )
@@ -182,6 +205,51 @@ class MainActivity : AppCompatActivity() {
             }
             query.contains("read") && (query.contains("message") || query.contains("sms")) -> {
                 AiResponse("read_sms", emptyMap(), "Let me check your messages.")
+            }
+            query.contains("call") -> {
+                val name = query.substringAfter("call").trim()
+                val number = messageManager.getContactNumber(name)
+                if (number != null) {
+                    AiResponse("make_call", mapOf("number" to number), "Calling $name.")
+                } else {
+                    AiResponse("chat", emptyMap(), "I couldn't find a contact named $name.")
+                }
+            }
+            query.contains("whatsapp") -> {
+                val name = query.substringAfter("whatsapp").trim()
+                val number = messageManager.getContactNumber(name)
+                if (number != null) {
+                    AiResponse("whatsapp_message", mapOf("number" to number, "message" to "Hi"), "Opening WhatsApp for $name.")
+                } else {
+                    AiResponse("chat", emptyMap(), "I couldn't find $name in your contacts.")
+                }
+            }
+            query.contains("play") && query.contains("youtube") -> {
+                val song = query.substringAfter("play").substringBefore("on youtube").trim()
+                AiResponse("play_music", mapOf("query" to song), "Playing $song on YouTube.")
+            }
+            query.contains("search") -> {
+                val searchTerm = query.substringAfter("search").trim()
+                AiResponse("search_web", mapOf("query" to searchTerm), "Searching for $searchTerm.")
+            }
+            query.contains("add note") || query.contains("take a note") -> {
+                val note = query.substringAfter("note").trim()
+                if (note.isNotEmpty()) {
+                    AiResponse("add_note", mapOf("message" to note), "Note saved: $note")
+                } else {
+                    AiResponse("chat", emptyMap(), "What would you like the note to say?")
+                }
+            }
+            query.contains("show") && query.contains("notes") -> {
+                lifecycleScope.launch {
+                    val notes = taskManager.getAllNotes()
+                    val result = if (notes.isEmpty()) "You have no notes." else "Your notes are: " + notes.joinToString { it.content }
+                    runOnUiThread {
+                        binding.tvStatus.text = result
+                        voiceManager.speak(result)
+                    }
+                }
+                AiResponse("chat", emptyMap(), "Checking your notes...")
             }
             (query.contains("lock") || query.contains("switch off")) && query.contains("screen") -> {
                 AiResponse("control_device", mapOf("target" to "screen", "value" to "off"), "Okay, locking your screen.")
@@ -262,7 +330,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun hideKeyboard() {
         val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-        imm.hideSoftInputFromWindow(binding.etCommand.windowToken, 0)
+        if (currentFocus != null) {
+            imm.hideSoftInputFromWindow(currentFocus!!.windowToken, 0)
+        }
     }
 
     private fun checkDeviceAdmin() {
@@ -297,6 +367,7 @@ class MainActivity : AppCompatActivity() {
     private fun loadSettings() {
         val prefs = getSharedPreferences("SagiPrefs", Context.MODE_PRIVATE)
         assistantName = prefs.getString("assistant_name", "Nova") ?: "Nova"
+        binding.tvHeader.text = "My $assistantName"
         binding.tvStatus.text = "$assistantName is Ready"
     }
 
