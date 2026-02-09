@@ -3,6 +3,8 @@ package com.example.siri
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -15,115 +17,117 @@ import java.util.Locale
 class VoiceManager(
     private val context: Context,
     private val onResults: (String) -> Unit,
-    private val onError: (Int) -> Unit
+    private val onError: (String) -> Unit
 ) : RecognitionListener {
 
     private var speechRecognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
     private var isTtsReady = false
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     init {
-        initializeSpeechRecognizer()
         initializeTts()
+        initializeSpeechRecognizer()
     }
 
     private fun initializeSpeechRecognizer() {
-        if (SpeechRecognizer.isRecognitionAvailable(context)) {
-            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(context)
-            speechRecognizer?.setRecognitionListener(this)
+        mainHandler.post {
+            try {
+                if (SpeechRecognizer.isRecognitionAvailable(context)) {
+                    speechRecognizer = SpeechRecognizer.createSpeechRecognizer(context)
+                    speechRecognizer?.setRecognitionListener(this)
+                }
+            } catch (e: Exception) {
+                Log.e("VoiceManager", "Failed to init SpeechRecognizer", e)
+            }
         }
     }
 
     private fun initializeTts() {
         tts = TextToSpeech(context) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                tts?.language = Locale.US
-                // Improve voice quality: set speech rate and pitch
-                tts?.setSpeechRate(0.9f) // Slightly slower for clarity
-                tts?.setPitch(1.0f)      // Natural pitch
-                
-                isTtsReady = true
-                
-                // Try to find a high-quality (network) voice
-                val voices = tts?.voices
-                if (!voices.isNullOrEmpty()) {
-                    // Prefer female natural sounding voices if available
-                    val bestVoice = voices.find { 
-                        it.name.contains("en-us", ignoreCase = true) && 
-                        it.name.contains("female", ignoreCase = true) &&
-                        !it.isNetworkConnectionRequired 
-                    } ?: voices.find { 
-                        it.name.contains("en-us", ignoreCase = true) 
-                    } ?: voices.firstOrNull()
+                tts?.apply {
+                    language = Locale.US
+                    setSpeechRate(0.85f)
+                    setPitch(1.0f)
                     
-                    bestVoice?.let { tts?.voice = it }
+                    val availableVoices = voices
+                    if (!availableVoices.isNullOrEmpty()) {
+                        val bestVoice = availableVoices.find { 
+                            it.name.contains("en-us", ignoreCase = true) && 
+                            it.name.contains("female", ignoreCase = true) 
+                        } ?: availableVoices.firstOrNull()
+                        bestVoice?.let { voice = it }
+                    }
                 }
+                isTtsReady = true
             }
         }
     }
 
     fun startListening() {
         stopSpeaking()
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+        mainHandler.post {
+            try {
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+                }
+                speechRecognizer?.startListening(intent)
+            } catch (e: Exception) {
+                onError("Microphone busy")
+            }
         }
-        speechRecognizer?.startListening(intent)
-    }
-
-    fun stopListening() {
-        speechRecognizer?.stopListening()
     }
 
     fun speak(text: String, onComplete: (() -> Unit)? = null) {
-        if (isTtsReady) {
-            val params = Bundle()
-            params.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "nova_tts")
-            
-            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {
-                    Log.d("VoiceManager", "TTS Started")
-                }
-                override fun onDone(utteranceId: String?) {
-                    onComplete?.invoke()
-                }
-                override fun onError(utteranceId: String?) {
-                    Log.e("VoiceManager", "TTS Error")
-                }
-            })
-            
-            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, params, "nova_tts")
-        } else {
+        if (!isTtsReady) {
             onComplete?.invoke()
+            return
+        }
+        
+        mainHandler.post {
+            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {}
+                override fun onDone(utteranceId: String?) { mainHandler.post { onComplete?.invoke() } }
+                override fun onError(utteranceId: String?) { mainHandler.post { onComplete?.invoke() } }
+            })
+            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "siri_out")
         }
     }
 
     fun stopSpeaking() {
-        if (tts?.isSpeaking == true) {
-            tts?.stop()
-        }
+        if (tts?.isSpeaking == true) tts?.stop()
     }
 
     fun destroy() {
-        speechRecognizer?.destroy()
-        tts?.stop()
-        tts?.shutdown()
+        mainHandler.post {
+            speechRecognizer?.destroy()
+            tts?.stop()
+            tts?.shutdown()
+        }
     }
 
-    // RecognitionListener callbacks
-    override fun onReadyForSpeech(params: Bundle?) { Log.d("VoiceManager", "Ready for speech") }
+    override fun onResults(results: Bundle?) {
+        val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+        if (!matches.isNullOrEmpty()) onResults(matches[0])
+    }
+
+    override fun onError(error: Int) {
+        val msg = when(error) {
+            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Busy"
+            SpeechRecognizer.ERROR_NO_MATCH -> "No match"
+            else -> "Error $error"
+        }
+        onError(msg)
+    }
+
+    override fun onReadyForSpeech(params: Bundle?) {}
     override fun onBeginningOfSpeech() {}
     override fun onRmsChanged(rmsdB: Float) {}
     override fun onBufferReceived(buffer: ByteArray?) {}
     override fun onEndOfSpeech() {}
-    override fun onError(error: Int) { onError(error) }
-    override fun onResults(results: Bundle?) {
-        val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-        if (!matches.isNullOrEmpty()) {
-            onResults(matches[0])
-        }
-    }
     override fun onPartialResults(partialResults: Bundle?) {}
     override fun onEvent(eventType: Int, params: Bundle?) {}
 }

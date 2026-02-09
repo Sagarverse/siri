@@ -69,7 +69,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:hint="Activation Keyword (e.g. Hey Nova)"
+            android:hint="Activation Keyword (e.g. Hey Siri)"
             android:textColorHint="#BDBDBD"
             app:boxStrokeColor="#FFFFFF"
             app:hintTextColor="#FFFFFF"
@@ -152,14 +152,52 @@
                 android:inputType="textPassword" />
         </com.google.android.material.textfield.TextInputLayout>
 
+        <LinearLayout
+            android:id="@+id/apiButtons"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal"
+            app:layout_constraintTop_toBottomOf="@+id/tilApiKey">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnVerifyApi"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Verify API"
+                android:textColor="@android:color/holo_green_light" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnClearApi"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Clear Key"
+                android:textColor="@android:color/holo_red_light" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvApiStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Status: Unknown"
+            android:textColor="#BDBDBD"
+            android:textSize="12sp"
+            app:layout_constraintTop_toBottomOf="@+id/apiButtons"
+            app:layout_constraintStart_toStartOf="parent" />
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSave"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginTop="32dp"
             android:text="Save All Settings"
-            app:backgroundTint="@android:color/holo_blue_dark"
-            app:layout_constraintTop_toBottomOf="@+id/tilApiKey"
+            app:backgroundTint="@color/primary_blue"
+            app:layout_constraintTop_toBottomOf="@+id/tvApiStatus"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent" />
 

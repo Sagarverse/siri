@@ -59,6 +59,16 @@
             android:exported="false"
             android:label="Commands" />
 
+        <activity
+            android:name=".NotesActivity"
+            android:exported="false"
+            android:label="My Notes" />
+
+        <activity
+            android:name=".ShortcutsActivity"
+            android:exported="false"
+            android:label="Shortcuts" />
+
         <service
             android:name=".WakeWordService"
             android:enabled="true"
@@ -68,7 +78,7 @@
         <receiver
             android:name=".AppDeviceAdminReceiver"
             android:description="@string/app_name"
-            android:label="Nova Assistant"
+            android:label="Siri Assistant"
             android:permission="android.permission.BIND_DEVICE_ADMIN"
             android:exported="true">
             <meta-data

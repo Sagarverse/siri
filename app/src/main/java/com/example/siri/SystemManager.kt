@@ -3,7 +3,6 @@ package com.example.siri
 import android.app.NotificationManager
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
-import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.hardware.camera2.CameraManager
@@ -50,7 +49,7 @@ class SystemManager(private val context: Context) {
         val intent = Intent(AlarmClock.ACTION_SET_TIMER).apply {
             putExtra(AlarmClock.EXTRA_MESSAGE, message)
             putExtra(AlarmClock.EXTRA_LENGTH, seconds)
-            putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+            putExtra(AlarmClock.EXTRA_SKIP_UI, false) // Show the timer UI
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(intent)
@@ -59,13 +58,14 @@ class SystemManager(private val context: Context) {
     fun controlDevice(target: String, value: String) {
         when (target.lowercase()) {
             "wifi" -> {
-                val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-                @Suppress("DEPRECATION")
-                wifiManager.isWifiEnabled = value == "on"
+                val intent = Intent(Settings.ACTION_WIFI_SETTINGS)
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
             }
             "bluetooth" -> {
-                val bluetoothAdapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
-                if (value == "on") bluetoothAdapter?.enable() else bluetoothAdapter?.disable()
+                val intent = Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
             }
             "volume" -> {
                 val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -183,7 +183,9 @@ class SystemManager(private val context: Context) {
 
     private fun wakeUpScreen() {
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-        val wakeLock = pm.newWakeLock(PowerManager.FULL_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE, "Nova:WakeLock")
-        wakeLock.acquire(3000)
+        val wakeLock = pm.newWakeLock(PowerManager.FULL_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE, "Siri:WakeLock")
+        if (!wakeLock.isHeld) {
+            wakeLock.acquire(3000)
+        }
     }
 }

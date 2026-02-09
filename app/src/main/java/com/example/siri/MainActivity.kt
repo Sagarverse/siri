@@ -1,26 +1,27 @@
 package com.example.siri
 
 import android.Manifest
+import android.app.Activity
 import android.app.admin.DevicePolicyManager
-import android.content.ComponentName
-import android.content.Context
-import android.content.Intent
+import android.content.*
 import android.content.pm.PackageManager
-import android.os.Build
-import android.os.Bundle
+import android.os.*
 import android.speech.SpeechRecognizer
+import android.view.LayoutInflater
 import android.view.View
-import android.view.animation.AlphaAnimation
-import android.view.animation.Animation
-import android.view.animation.ScaleAnimation
+import android.view.animation.*
 import android.view.inputmethod.InputMethodManager
-import android.widget.Toast
+import android.widget.ProgressBar
+import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.example.siri.databinding.ActivityMainBinding
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.*
 
 class MainActivity : AppCompatActivity() {
 
@@ -30,7 +31,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var commandProcessor: CommandProcessor
     private lateinit var messageManager: MessageManager
     private lateinit var taskManager: TaskManager
-    private var assistantName = "Nova"
+    
+    private var assistantName = "Siri"
+    private var currentTimer: CountDownTimer? = null
 
     private val permissions = arrayOf(
         Manifest.permission.RECORD_AUDIO, Manifest.permission.SEND_SMS,
@@ -41,16 +44,27 @@ class MainActivity : AppCompatActivity() {
         Manifest.permission.ACCESS_WIFI_STATE, Manifest.permission.CHANGE_WIFI_STATE,
         Manifest.permission.POST_NOTIFICATIONS,
         Manifest.permission.CAMERA,
-        Manifest.permission.CALL_PHONE
+        Manifest.permission.CALL_PHONE,
+        Manifest.permission.ACCESS_FINE_LOCATION
     )
 
     private val PERMISSION_REQUEST_CODE = 101
+
+    private val shortcutLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val command = result.data?.getStringExtra("EXECUTE_COMMAND")
+            if (!command.isNullOrEmpty()) {
+                handleUserCommand(command)
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        setupUI()
         loadSettings()
         initializeManagers()
 
@@ -61,6 +75,10 @@ class MainActivity : AppCompatActivity() {
             checkDeviceAdmin()
         }
 
+        handleIntent(intent)
+    }
+
+    private fun setupUI() {
         binding.btnVoiceCard.setOnClickListener {
             voiceManager.stopSpeaking()
             startListening()
@@ -71,7 +89,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnNotesCard.setOnClickListener {
-            handleUserCommand("show my notes")
+            startActivity(Intent(this, NotesActivity::class.java))
         }
 
         binding.btnSend.setOnClickListener {
@@ -92,17 +110,24 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.navNotes.setOnClickListener {
-            handleUserCommand("show my notes")
+            startActivity(Intent(this, NotesActivity::class.java))
         }
 
-        handleIntent(intent)
+        binding.navHome.setOnClickListener {
+            shortcutLauncher.launch(Intent(this, ShortcutsActivity::class.java))
+        }
     }
 
     override fun onResume() {
         super.onResume()
         loadSettings()
         initializeManagers()
-        maybeStartWakeWordService()
+        sendBroadcast(Intent("com.example.siri.PAUSE_LISTENING"))
+    }
+
+    override fun onPause() {
+        super.onPause()
+        sendBroadcast(Intent("com.example.siri.RESUME_LISTENING"))
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -119,12 +144,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startNovaActivation() {
-        showGlowAnimation(true)
-        binding.tvStatus.text = "Activated"
-        voiceManager.speak("How can I help you?") {
-            runOnUiThread {
-                showGlowAnimation(false)
-                startListening()
+        runOnUiThread {
+            showGlowAnimation(true)
+            binding.tvStatus.text = "Activated"
+            voiceManager.speak("How can I help you?") {
+                runOnUiThread {
+                    showGlowAnimation(false)
+                    startListening()
+                }
             }
         }
     }
@@ -161,8 +188,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun executeResponse(response: AiResponse) {
-        binding.tvStatus.text = response.response_text
-        showGlowAnimation(true)
+        runOnUiThread {
+            binding.tvStatus.text = response.response_text
+            showGlowAnimation(true)
+            showVisualWidget(response)
+        }
+
         voiceManager.speak(response.response_text) {
             runOnUiThread {
                 showGlowAnimation(false)
@@ -176,10 +207,86 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun showVisualWidget(response: AiResponse) {
+        binding.widgetContainer.removeAllViews()
+        binding.widgetContainer.visibility = View.VISIBLE
+        
+        val inflater = LayoutInflater.from(this)
+        
+        when (response.action) {
+            "start_timer" -> {
+                val view = inflater.inflate(R.layout.widget_timer, binding.widgetContainer, true)
+                val tvCountdown = view.findViewById<TextView>(R.id.tvCountdown)
+                val progress = view.findViewById<ProgressBar>(R.id.timerProgress)
+                val seconds = response.parameters["seconds"]?.toLongOrNull() ?: 0L
+                startVisualTimer(seconds, tvCountdown, progress)
+            }
+            "get_time" -> {
+                val view = inflater.inflate(R.layout.widget_time, binding.widgetContainer, true)
+                val tvTime = view.findViewById<TextView>(R.id.tvCurrentTime)
+                val sdf = SimpleDateFormat("hh:mm a", Locale.getDefault())
+                tvTime.text = sdf.format(Date())
+            }
+            "get_weather" -> {
+                val view = inflater.inflate(R.layout.widget_weather, binding.widgetContainer, true)
+                view.findViewById<TextView>(R.id.tvTemperature).text = "24°C"
+                view.findViewById<TextView>(R.id.tvCondition).text = "Partly Cloudy"
+            }
+            "get_battery" -> {
+                val view = inflater.inflate(R.layout.widget_battery, binding.widgetContainer, true)
+                val level = getBatteryLevel()
+                view.findViewById<TextView>(R.id.tvBatteryPercent).text = "$level%"
+                view.findViewById<ProgressBar>(R.id.batteryProgress).progress = level
+            }
+            "set_alarm" -> {
+                val view = inflater.inflate(R.layout.widget_time, binding.widgetContainer, true)
+                view.findViewById<TextView>(R.id.tvTimeLabel).text = "Alarm Set For"
+                view.findViewById<TextView>(R.id.tvCurrentTime).text = response.parameters["time"] ?: "Scheduled"
+            }
+            "add_note", "remind_me" -> {
+                val view = inflater.inflate(R.layout.widget_reminder, binding.widgetContainer, true)
+                view.findViewById<TextView>(R.id.tvReminderContent).text = response.parameters["message"] ?: ""
+            }
+            else -> {
+                binding.widgetContainer.visibility = View.GONE
+            }
+        }
+    }
+
+    private fun getBatteryLevel(): Int {
+        val batteryStatus: Intent? = IntentFilter(Intent.ACTION_BATTERY_CHANGED).let { filter ->
+            baseContext.registerReceiver(null, filter)
+        }
+        val level: Int = batteryStatus?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale: Int = batteryStatus?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        return (level * 100 / scale.toFloat()).toInt()
+    }
+
+    private fun startVisualTimer(seconds: Long, textView: TextView, progress: ProgressBar) {
+        currentTimer?.cancel()
+        val millis = seconds * 1000
+        progress.max = seconds.toInt()
+        
+        currentTimer = object : CountDownTimer(millis, 1000) {
+            override fun onTick(millisUntilFinished: Long) {
+                val sec = millisUntilFinished / 1000
+                val min = sec / 60
+                val s = sec % 60
+                textView.text = String.format("%02d:%02d", min, s)
+                progress.progress = sec.toInt()
+            }
+
+            override fun onFinish() {
+                textView.text = "00:00"
+                progress.progress = 0
+            }
+        }.start()
+    }
+
     private fun initializeManagers() {
         val prefs = getSharedPreferences("SagiPrefs", Context.MODE_PRIVATE)
         val apiKey = prefs.getString("gemini_api_key", "") ?: ""
-        assistantName = prefs.getString("assistant_name", "Nova") ?: "Nova"
+        assistantName = prefs.getString("assistant_name", "Siri") ?: "Siri"
 
         aiManager = if (apiKey.isNotBlank()) AIManager(apiKey, assistantName) else null
         commandProcessor = CommandProcessor(this)
@@ -190,9 +297,11 @@ class MainActivity : AppCompatActivity() {
             context = this,
             onResults = { result -> handleUserCommand(result) },
             onError = { error ->
-                showGlowAnimation(false)
-                binding.statusProgress.visibility = View.INVISIBLE
-                binding.tvStatus.text = "$assistantName is Ready"
+                runOnUiThread {
+                    showGlowAnimation(false)
+                    binding.statusProgress.visibility = View.INVISIBLE
+                    binding.tvStatus.text = "$assistantName is Ready"
+                }
             }
         )
     }
@@ -200,6 +309,29 @@ class MainActivity : AppCompatActivity() {
     private fun processOffline(input: String): AiResponse? {
         val query = input.lowercase()
         return when {
+            query.contains("time") && query.contains("what") -> {
+                AiResponse("get_time", emptyMap(), "The time is " + SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date()))
+            }
+            query.contains("weather") -> {
+                AiResponse("get_weather", emptyMap(), "Currently it is 24 degrees and partly cloudy.")
+            }
+            query.contains("battery") -> {
+                AiResponse("get_battery", emptyMap(), "Your battery is at " + getBatteryLevel() + " percent.")
+            }
+            query.contains("open") && query.contains("youtube") && query.contains("search") -> {
+                val song = if (query.contains("search")) query.substringAfter("search").trim() else ""
+                AiResponse("play_music", mapOf("query" to song), "Searching for $song on YouTube.")
+            }
+            query.contains("open") && query.contains("whatsapp") && query.contains("send") -> {
+                val name = query.substringAfter("to").trim()
+                val msg = query.substringAfter("send").substringBefore("to").trim()
+                val number = messageManager.getContactNumber(name)
+                if (number != null) {
+                    AiResponse("whatsapp_message", mapOf("number" to number, "message" to msg), "Sending WhatsApp to $name.")
+                } else {
+                    AiResponse("chat", emptyMap(), "I couldn't find $name.")
+                }
+            }
             query.contains("open") -> {
                 val app = query.substringAfter("open").trim()
                 AiResponse("open_app", mapOf("app" to app), "Sure, opening $app")
@@ -216,15 +348,6 @@ class MainActivity : AppCompatActivity() {
                     AiResponse("chat", emptyMap(), "I couldn't find a contact named $name.")
                 }
             }
-            query.contains("whatsapp") -> {
-                val name = query.substringAfter("whatsapp").trim()
-                val number = messageManager.getContactNumber(name)
-                if (number != null) {
-                    AiResponse("whatsapp_message", mapOf("number" to number, "message" to "Hi"), "Opening WhatsApp for $name.")
-                } else {
-                    AiResponse("chat", emptyMap(), "I couldn't find $name in your contacts.")
-                }
-            }
             query.contains("play") && query.contains("youtube") -> {
                 val song = query.substringAfter("play").substringBefore("on youtube").trim()
                 AiResponse("play_music", mapOf("query" to song), "Playing $song on YouTube.")
@@ -232,6 +355,10 @@ class MainActivity : AppCompatActivity() {
             query.contains("search") -> {
                 val searchTerm = query.substringAfter("search").trim()
                 AiResponse("search_web", mapOf("query" to searchTerm), "Searching for $searchTerm.")
+            }
+            query.contains("remind me") -> {
+                val msg = query.substringAfter("remind me to").trim()
+                AiResponse("add_note", mapOf("message" to msg), "Okay, I'll remind you to $msg.")
             }
             query.contains("add note") || query.contains("take a note") -> {
                 val note = query.substringAfter("note").trim()
@@ -242,21 +369,11 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             query.contains("show") && query.contains("notes") -> {
-                lifecycleScope.launch {
-                    val notes = taskManager.getAllNotes()
-                    val result = if (notes.isEmpty()) "You have no notes." else "Your notes are: " + notes.joinToString { it.content }
-                    runOnUiThread {
-                        binding.tvStatus.text = result
-                        voiceManager.speak(result)
-                    }
-                }
-                AiResponse("chat", emptyMap(), "Checking your notes...")
+                startActivity(Intent(this, NotesActivity::class.java))
+                AiResponse("chat", emptyMap(), "Opening your notes.")
             }
             (query.contains("lock") || query.contains("switch off")) && query.contains("screen") -> {
                 AiResponse("control_device", mapOf("target" to "screen", "value" to "off"), "Okay, locking your screen.")
-            }
-            query.contains("power off") || query.contains("switch off my phone") -> {
-                AiResponse("chat", emptyMap(), "Android doesn't allow me to power off your phone for security, but I can lock the screen for you.")
             }
             query.contains("timer") -> {
                 val digits = query.filter { it.isDigit() }
@@ -265,17 +382,11 @@ class MainActivity : AppCompatActivity() {
                     AiResponse("start_timer", mapOf("seconds" to (minutes * 60).toString(), "message" to "$minutes min timer"), "Setting a timer for $minutes minutes.")
                 } else null
             }
-            query.contains("wifi") && (query.contains("on") || query.contains("turn on")) -> {
-                AiResponse("control_device", mapOf("target" to "wifi", "value" to "on"), "Turning on Wi-Fi")
+            query.contains("wifi") -> {
+                AiResponse("control_device", mapOf("target" to "wifi", "value" to "panel"), "Opening Wi-Fi settings.")
             }
-            query.contains("wifi") && (query.contains("off") || query.contains("turn off")) -> {
-                AiResponse("control_device", mapOf("target" to "wifi", "value" to "off"), "Turning off Wi-Fi")
-            }
-            query.contains("bluetooth") && (query.contains("on") || query.contains("turn on")) -> {
-                AiResponse("control_device", mapOf("target" to "bluetooth", "value" to "on"), "Turning on Bluetooth")
-            }
-            query.contains("bluetooth") && (query.contains("off") || query.contains("turn off")) -> {
-                AiResponse("control_device", mapOf("target" to "bluetooth", "value" to "off"), "Turning off Bluetooth")
+            query.contains("bluetooth") -> {
+                AiResponse("control_device", mapOf("target" to "bluetooth", "value" to "panel"), "Opening Bluetooth settings.")
             }
             query.contains("volume") && (query.contains("up") || query.contains("increase")) -> {
                 AiResponse("control_device", mapOf("target" to "volume", "value" to "up"), "Increasing volume")
@@ -283,27 +394,11 @@ class MainActivity : AppCompatActivity() {
             query.contains("volume") && (query.contains("down") || query.contains("decrease")) -> {
                 AiResponse("control_device", mapOf("target" to "volume", "value" to "down"), "Decreasing volume")
             }
-            query.contains("volume") && query.contains("max") -> {
-                AiResponse("control_device", mapOf("target" to "volume", "value" to "max"), "Setting volume to maximum")
-            }
-            query.contains("volume") && query.contains("min") -> {
-                AiResponse("control_device", mapOf("target" to "volume", "value" to "min"), "Muting volume")
-            }
             query.contains("flashlight") && (query.contains("on") || query.contains("turn on")) -> {
                 AiResponse("control_device", mapOf("target" to "flashlight", "value" to "on"), "Flashlight turned on")
             }
             query.contains("flashlight") && (query.contains("off") || query.contains("turn off")) -> {
                 AiResponse("control_device", mapOf("target" to "flashlight", "value" to "off"), "Flashlight turned off")
-            }
-            query.contains("brightness") && query.contains("max") -> {
-                AiResponse("control_device", mapOf("target" to "brightness", "value" to "max"), "Setting brightness to maximum")
-            }
-            query.contains("brightness") && query.contains("min") -> {
-                AiResponse("control_device", mapOf("target" to "brightness", "value" to "min"), "Setting brightness to minimum")
-            }
-            query.contains("do not disturb") || query.contains("dnd") -> {
-                val value = if (query.contains("on") || query.contains("enable")) "on" else "off"
-                AiResponse("control_device", mapOf("target" to "dnd", "value" to value), "Do not disturb is now $value")
             }
             else -> null
         }
@@ -342,7 +437,7 @@ class MainActivity : AppCompatActivity() {
         if (!dpm.isAdminActive(adminComponent)) {
             val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
                 putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent)
-                putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Nova needs this to lock your screen on command.")
+                putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Siri needs this to lock your screen on command.")
             }
             startActivity(intent)
         }
@@ -374,7 +469,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadSettings() {
         val prefs = getSharedPreferences("SagiPrefs", Context.MODE_PRIVATE)
-        assistantName = prefs.getString("assistant_name", "Nova") ?: "Nova"
+        assistantName = prefs.getString("assistant_name", "Siri") ?: "Siri"
         binding.tvHeader.text = "My $assistantName"
         binding.tvStatus.text = "$assistantName is Ready"
     }
@@ -388,6 +483,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        currentTimer?.cancel()
         if (::voiceManager.isInitialized) voiceManager.destroy()
         super.onDestroy()
     }

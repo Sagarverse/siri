@@ -1,23 +1,18 @@
 package com.example.siri
 
 import android.content.Context
-import androidx.room.Database
-import androidx.room.Room
-import androidx.room.RoomDatabase
-import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.Query
+import androidx.room.*
 
 @Dao
 interface TaskDao {
     @Query("SELECT * FROM tasks ORDER BY timestamp DESC")
     suspend fun getAllTasks(): List<Task>
 
-    @Insert
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTask(task: Task)
 
-    @Query("DELETE FROM tasks WHERE id = :taskId")
-    suspend fun deleteTask(taskId: Int)
+    @Delete
+    suspend fun deleteTask(task: Task)
 }
 
 @Dao
@@ -25,14 +20,30 @@ interface NoteDao {
     @Query("SELECT * FROM notes ORDER BY timestamp DESC")
     suspend fun getAllNotes(): List<Note>
 
-    @Insert
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertNote(note: Note)
+
+    @Delete
+    suspend fun deleteNote(note: Note)
 }
 
-@Database(entities = [Task::class, Note::class], version = 1)
+@Dao
+interface ShortcutDao {
+    @Query("SELECT * FROM shortcuts")
+    suspend fun getAllShortcuts(): List<Shortcut>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertShortcut(shortcut: Shortcut)
+
+    @Delete
+    suspend fun deleteShortcut(shortcut: Shortcut)
+}
+
+@Database(entities = [Task::class, Note::class, Shortcut::class], version = 3, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
     abstract fun noteDao(): NoteDao
+    abstract fun shortcutDao(): ShortcutDao
 
     companion object {
         @Volatile
@@ -43,8 +54,10 @@ abstract class AppDatabase : RoomDatabase() {
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
-                    "sagi_database"
-                ).build()
+                    "siri_database"
+                )
+                .fallbackToDestructiveMigration()
+                .build()
                 INSTANCE = instance
                 instance
             }

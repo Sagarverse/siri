@@ -26,3 +26,10 @@ data class Note(
     val content: String,
     val timestamp: Long
 )
+
+@Entity(tableName = "shortcuts")
+data class Shortcut(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val label: String,
+    val command: String
+)
